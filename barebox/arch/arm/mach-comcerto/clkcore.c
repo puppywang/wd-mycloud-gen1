@@ -154,9 +154,9 @@ struct clock_cfg_settings clk_cfg_table[] =
                         L2CC_CLK_450, PLL0,
                         HFE_CLK_400, PLL1,
                         GEMTX_CLK_125, PLL2,
-                        EXTPHY0_CLK_125, PLL2,
-                        EXTPHY1_CLK_125, PLL2,
-                        EXTPHY2_CLK_125, PLL2,
+                        EXTPHY0_CLK_25, PLL2,
+                        EXTPHY1_CLK_25, PLL2,
+                        EXTPHY2_CLK_25, PLL2,
 			TPI_CLK_250, PLL0,
 			CSYS_CLK_166, PLL0},
 
