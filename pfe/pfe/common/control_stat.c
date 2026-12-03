@@ -624,7 +624,8 @@ static U16 M_stat_cmdproc(U16 cmd_code, U16 cmd_len, U16 *pcmd)
 			{
 				/* Reset the packet counter for all Bridge Entries */	
 				for(x=0; x<NUM_BT_ENTRIES;x++) {
-					pEntry = container_of(&bridge_cache[x], typeof(L2Bridge_entry), list);
+					/* TODO-6.2-PORT: cast slist_head->slist_entry for type-checked container_of. */
+					pEntry = container_of((struct slist_entry *)&bridge_cache[x], typeof(L2Bridge_entry), list);
 					
 					while (pEntry) {
 #if defined(COMCERTO_2000)

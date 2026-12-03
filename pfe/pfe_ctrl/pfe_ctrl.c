@@ -64,6 +64,7 @@ int pe_sync_stop(struct pfe_ctrl *ctrl, int pe_mask)
 			pe_dmem_write(i, cpu_to_be32(0x1), (unsigned long)&mbox->stop, 4);
 		}
 
+
 	while (pe_stopped != pe_mask) {
 		for (i = 0; i < MAX_PE; i++)
 			if ((pe_mask & (1 << i)) && !(pe_stopped & (1 << i))) {

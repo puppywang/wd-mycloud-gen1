@@ -120,7 +120,9 @@ HostMessage *msg_alloc(void)
 
 	msg_buf_used = 1;
 
-	return &msg_buf;
+	/* TODO-6.2-PORT: GCC13/-Werror=incompatible-pointer-types: msg_buf is a
+	 * raw char[256] backing store for a HostMessage; cast explicitly. */
+	return (HostMessage *)&msg_buf;
 }
 
 void msg_free(HostMessage *msg)

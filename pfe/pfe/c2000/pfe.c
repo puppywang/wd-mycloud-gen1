@@ -642,6 +642,7 @@ int pe_load_elf_section(int id, const void *data, Elf32_Shdr *shdr)
 	u32 addr = be32_to_cpu(shdr->sh_addr);
 	u32 size = be32_to_cpu(shdr->sh_size);
 
+	if (id == 0) printk(KERN_INFO "pe_load_sec: addr=%08x size=%x off=%x src0=%08x src1=%08x DMEM=%d PMEM=%d\n", addr, size, be32_to_cpu(shdr->sh_offset), *(const u32*)(data+be32_to_cpu(shdr->sh_offset)), *(const u32*)(data+be32_to_cpu(shdr->sh_offset)+4), IS_DMEM(addr,size), IS_PMEM(addr,size));
 	if (IS_DMEM(addr, size))
 		return pe_load_dmem_section(id, data, shdr);
 	else if (IS_PMEM(addr, size))

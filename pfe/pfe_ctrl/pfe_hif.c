@@ -785,7 +785,7 @@ static int pfe_hif_rx_poll(struct napi_struct *napi, int budget)
 
 	if (work_done < budget)
 	{
-		napi_complete(napi);
+		napi_complete_done(napi, work_done); /* TODO-6.2-PORT: napi_complete->napi_complete_done */
 		writel_relaxed(HIF_INT_MASK, HIF_INT_ENABLE);
 	}
 #ifdef HIF_NAPI_STATS
@@ -821,7 +821,7 @@ int pfe_hif_init(struct pfe *pfe)
 
 	/* Initilize NAPI for Rx processing */
 	init_dummy_netdev(&hif->dummy_dev);
-	netif_napi_add(&hif->dummy_dev, &hif->napi, pfe_hif_rx_poll, HIF_RX_POLL_WEIGHT);
+	netif_napi_add_weight(&hif->dummy_dev, &hif->napi, pfe_hif_rx_poll, HIF_RX_POLL_WEIGHT); /* TODO-6.2-PORT: weight arg moved to *_weight */
 	napi_enable(&hif->napi);
 
 	spin_lock_init(&hif->tx_lock);
@@ -843,7 +843,8 @@ int pfe_hif_init(struct pfe *pfe)
 	gpi_enable(HGPI_BASE_ADDR);
 
 #ifdef __KERNEL__
-	err = request_irq(hif->irq, hif_isr, IRQF_DISABLED, "pfe_hif", hif);
+	/* TODO-6.2-PORT: IRQF_DISABLED removed in 4.1 (long a no-op). Use 0. */
+	err = request_irq(hif->irq, hif_isr, 0, "pfe_hif", hif);
 	if (err) {
 		printk(KERN_ERR "%s: failed to get the hif IRQ = %d\n",  __func__, hif->irq);
 		goto err1;

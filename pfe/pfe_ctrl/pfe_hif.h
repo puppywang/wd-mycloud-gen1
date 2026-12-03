@@ -239,7 +239,8 @@ static inline void __memcpy16(void *dst, void *src)
 		);
 }
 
-static inline void __memcpy(void *dst, void *src, unsigned int len)
+/* TODO-6.2-PORT: renamed from __memcpy (clashed with arch/arm asm/string.h). */
+static inline void pfe_memcpy(void *dst, void *src, unsigned int len)
 {
 	void *end = src + len;
 

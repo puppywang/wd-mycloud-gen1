@@ -299,11 +299,12 @@ void hif_rx_disable(void);
 
 static inline unsigned int CHIP_REVISION(void)
 {
-#if 1
-	return system_rev;
-#else
-	return (readl(COMCERTO_GPIO_DEVICE_ID_REG) >> 24) & 0xf;
-#endif
+	/* TODO-6.2-PORT: 3.2 read the global ARM "system_rev" (set by the
+	 * board/ATAG); that global is gone on 6.2 ARM multiplatform. The
+	 * fallback read of COMCERTO_GPIO_DEVICE_ID_REG also relied on a
+	 * board-file macro. Return the known C2K rev for now; should be read
+	 * from the OTP / device-id register mapped via DT (apb region). */
+	return 1;
 }
 
 /** Start HIF rx DMA

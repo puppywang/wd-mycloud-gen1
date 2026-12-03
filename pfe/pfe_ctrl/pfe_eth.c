@@ -37,6 +37,13 @@
 #include "pfe_eth.h"
 
 const char comcerto_eth_driver_version[]="1.0";
+
+/* TODO-6.2-PORT: alloc_skb_header() was a Mindspeed-specific addition to the
+ * 3.2 kernel (net/core/skbuff.c, EXPORT_SYMBOL) that wrapped a pre-allocated
+ * data buffer in an skb (zero-copy from the PFE DMA pool). The closest 6.2
+ * API is build_skb(data, frag_size). build_skb() ignores the gfp flag and
+ * derives headroom differently, so behaviour must be revalidated. */
+#define alloc_skb_header(size, data, gfp)	slab_build_skb((data)) /* RX buf is kmalloc slab: head_frag=0, kfree on free (matches 3.2 __alloc_skb_header) */
 static void *cbus_emac_base[3];
 static void *cbus_gpi_base[3];
 
@@ -596,7 +603,10 @@ static void pfe_eth_get_drvinfo(struct net_device *dev, struct ethtool_drvinfo *
  *
  */
 
-static int pfe_eth_set_settings(struct net_device *dev, struct ethtool_cmd *cmd)
+/* TODO-6.2-PORT: ethtool get/set_settings replaced by get/set_link_ksettings (3.2->6.2 API).
+ * phy_ethtool_sset/gset removed; use phy_ethtool_ksettings_get/set. */
+static int pfe_eth_set_link_ksettings(struct net_device *dev,
+				const struct ethtool_link_ksettings *cmd)
 {
 	struct pfe_eth_priv_s *priv = netdev_priv(dev);
 	struct phy_device *phydev = priv->phydev;
@@ -604,7 +614,7 @@ static int pfe_eth_set_settings(struct net_device *dev, struct ethtool_cmd *cmd)
 	if (NULL == phydev)
 		return -ENODEV;
 
-	return phy_ethtool_sset(phydev, cmd);
+	return phy_ethtool_ksettings_set(phydev, cmd);
 }
 
 
@@ -612,7 +622,8 @@ static int pfe_eth_set_settings(struct net_device *dev, struct ethtool_cmd *cmd)
  * pfe_eth_getsettings - Return the current settings in the ethtool_cmd structure.
  *
  */
-static int pfe_eth_get_settings(struct net_device *dev, struct ethtool_cmd *cmd)
+static int pfe_eth_get_link_ksettings(struct net_device *dev,
+				struct ethtool_link_ksettings *cmd)
 {
 	struct pfe_eth_priv_s *priv = netdev_priv(dev);
 	struct phy_device *phydev = priv->phydev;
@@ -620,7 +631,8 @@ static int pfe_eth_get_settings(struct net_device *dev, struct ethtool_cmd *cmd)
 	if (NULL == phydev)
 		return -ENODEV;
 
-	return phy_ethtool_gset(phydev, cmd);
+	phy_ethtool_ksettings_get(phydev, cmd);
+	return 0;
 }
 
 /**
@@ -673,8 +685,8 @@ static void pfe_eth_set_msglevel(struct net_device *dev, uint32_t data)
 }
 
 struct ethtool_ops pfe_ethtool_ops = {
-	.get_settings = pfe_eth_get_settings,
-	.set_settings = pfe_eth_set_settings,
+	.get_link_ksettings = pfe_eth_get_link_ksettings,
+	.set_link_ksettings = pfe_eth_set_link_ksettings,
 	.get_drvinfo = pfe_eth_get_drvinfo,
 	.get_regs_len = pfe_eth_gemac_reglen,
 	.get_regs = pfe_eth_gemac_get_regs,
@@ -822,7 +834,9 @@ static int pfe_eth_mdio_init(struct pfe_eth_priv_s *priv, struct comcerto_mdio_p
 	if (!priv->mdc_div)
 		priv->mdc_div = 64;
 
-	bus->irq = minfo->irq;
+	/* TODO-6.2-PORT: mii_bus.irq is now int[PHY_MAX_ADDR] (not int*). Per-PHY
+	 * IRQs default to PHY_POLL; leave the framework to autoprobe. Old code:
+	 *   bus->irq = minfo->irq; */
 
 	bus->parent = priv->pfe->dev;
 
@@ -876,7 +890,7 @@ static phy_interface_t pfe_get_interface(struct net_device *dev)
 				return PHY_INTERFACE_MODE_GMII;
 				break;
 			case CONFIG_COMCERTO_USE_RGMII:
-				return PHY_INTERFACE_MODE_RGMII;
+				return PHY_INTERFACE_MODE_RGMII_TXID; /* BCM54612E: enable PHY internal TX clock delay (C2000 GEMAC has none) */
 				break;
 			case CONFIG_COMCERTO_USE_RMII:
 				return PHY_INTERFACE_MODE_RMII;
@@ -1006,6 +1020,9 @@ static int pfe_eth_start( struct pfe_eth_priv_s *priv )
 
 	if (priv->phydev)
 		phy_start(priv->phydev);
+	if (priv->phydev) phy_write(priv->phydev, MII_BMCR, BMCR_ANENABLE | BMCR_ANRESTART); /* BCM54612E powers up powered-down: clear PDOWN + restart aneg */
+	
+	
 
 	/* Start HIF GEMAC TMU queues */
 	hif_lib_tmu_queue_start(&priv->client, priv->low_tmuQ);
@@ -1042,7 +1059,8 @@ static int pfe_phy_init(struct net_device *dev)
 	priv->oldspeed = 0;
 	priv->oldduplex = -1;
 
-	phydev = phy_connect(dev, phy_id, &pfe_eth_adjust_link, 0, interface);
+		/* TODO-6.2-PORT: phy_connect() dropped the flags arg (3.2 had a 0 here). */
+	phydev = phy_connect(dev, phy_id, &pfe_eth_adjust_link, interface);
 
 	if (IS_ERR(phydev)) {
 		netdev_err(dev, "phy_connect() failed\n");
@@ -1864,7 +1882,7 @@ static int pfe_eth_send_packet(struct sk_buff *skb, struct net_device *dev)
 
 	hif_tx_unlock(&pfe->hif);
 
-	dev->trans_start = jiffies;
+	netif_trans_update(dev); /* TODO-6.2-PORT: net_device.trans_start removed */
 
 	// Recycle buffers if a socket's send buffer becomes half full or if the HIF client queue starts filling up
 	if (((count = (hif_lib_tx_pending(&priv->client, txQ_num) - HIF_CL_TX_FLUSH_MARK)) > 0)
@@ -1881,7 +1899,8 @@ static int pfe_eth_send_packet(struct sk_buff *skb, struct net_device *dev)
 /** pfe_eth_select_queue
  *
  */
-static u16 pfe_eth_select_queue( struct net_device *dev, struct sk_buff *skb )
+/* TODO-6.2-PORT: ndo_select_queue gained the sb_dev arg. */
+static u16 pfe_eth_select_queue( struct net_device *dev, struct sk_buff *skb, struct net_device *sb_dev )
 {
 	struct pfe_eth_priv_s *priv = netdev_priv(dev);
 
@@ -1971,7 +1990,7 @@ static int pfe_eth_set_mac_address(struct net_device *dev, void *addr)
 	if (!is_valid_ether_addr(sa->sa_data))
 		return -EADDRNOTAVAIL;
 
-	memcpy(dev->dev_addr, sa->sa_data, ETH_ALEN);
+	eth_hw_addr_set(dev, sa->sa_data); /* 6.2-PORT */
 
 	gemac_set_laddrN(priv->EMAC_baseaddr, (MAC_ADDR *)dev->dev_addr, 1);
 
@@ -2145,7 +2164,8 @@ static void pfe_eth_set_multi(struct net_device *dev)
 
 /** pfe_eth_set_features
  */
-static int pfe_eth_set_features(struct net_device *dev, u32 features)
+/* TODO-6.2-PORT: ndo_set_features takes netdev_features_t (was u32). */
+static int pfe_eth_set_features(struct net_device *dev, netdev_features_t features)
 {
 	struct pfe_eth_priv_s *priv = netdev_priv(dev);
 
@@ -2164,9 +2184,11 @@ static int pfe_eth_set_features(struct net_device *dev, u32 features)
 
 /** pfe_eth_tx_timeout
  */
-void pfe_eth_tx_timeout(unsigned long data )
+/* TODO-6.2-PORT: timer_list callbacks now take (struct timer_list *) and
+ * recover the container via from_timer() (was unsigned long .data). */
+void pfe_eth_tx_timeout(struct timer_list *t )
 {
-	struct pfe_eth_priv_s *priv = (struct pfe_eth_priv_s *)data;
+	struct pfe_eth_priv_s *priv = from_timer(priv, t, tx_timer);
 
 	netif_info(priv, timer, priv->dev, "%s\n", __func__);
 
@@ -2411,13 +2433,13 @@ static struct sk_buff *pfe_eth_rx_page(struct net_device *dev, struct pfe_eth_pr
 			/* We don't need the fragment if the whole packet */
 			/* has been copied in the first linear skb        */
 			if (length <= data_offset) {
-				__memcpy(skb->data, buf_addr + offset, length);
+				pfe_memcpy(skb->data, buf_addr + offset, length);
 				skb_put(skb, length);
 				free_page((unsigned long)buf_addr);
 			} else {
-				__memcpy(skb->data, buf_addr + offset, data_offset);
+				pfe_memcpy(skb->data, buf_addr + offset, data_offset);
 				skb_put(skb, data_offset);
-				skb_add_rx_frag(skb, 0, p, offset + data_offset, length - data_offset);
+				skb_add_rx_frag(skb, 0, p, offset + data_offset, length - data_offset, length - data_offset); /* TODO-6.2-PORT: +truesize arg */
 			}
 
 			skb->dev = dev;
@@ -2436,7 +2458,7 @@ static struct sk_buff *pfe_eth_rx_page(struct net_device *dev, struct pfe_eth_pr
 
 			p = virt_to_page(buf_addr);
 
-			skb_add_rx_frag(skb, skb_shinfo(skb)->nr_frags, p, offset, length);
+			skb_add_rx_frag(skb, skb_shinfo(skb)->nr_frags, p, offset, length, length); /* TODO-6.2-PORT: +truesize arg */
 		}
 
 		/* Last buffer in a software chain */
@@ -2507,7 +2529,7 @@ static int pfe_eth_poll(struct pfe_eth_priv_s *priv, struct napi_struct *napi, u
 		priv->stats.rx_packets++;
 		priv->stats.rx_bytes += len;
 
-		dev->last_rx = jiffies;
+		/* TODO-6.2-PORT: net_device.last_rx removed; core tracks this now. */
 
 		work_done++;
 
@@ -2522,7 +2544,7 @@ static int pfe_eth_poll(struct pfe_eth_priv_s *priv, struct napi_struct *napi, u
 	 * net/core/dev.c ( 2.6.33.5 kernel specific).
 	 */
 	if (work_done < budget) {
-		napi_complete(napi);
+		napi_complete_done(napi, work_done); /* TODO-6.2-PORT: napi_complete->napi_complete_done */
 
 		hif_lib_event_handler_start(&priv->client, EVENT_RX_PKT_IND, qno);
 	}
@@ -2598,7 +2620,7 @@ static int pfe_eth_init_one( struct pfe *pfe, int id )
 #if defined(CONFIG_PLATFORM_EMULATION) || defined(CONFIG_PLATFORM_PCI)
 	pfe_info = (struct comcerto_pfe_platform_data *) &comcerto_pfe_pdata;
 #else
-	pfe_info = (struct comcerto_pfe_platform_data *) pfe->dev->platform_data;
+	pfe_info = (struct comcerto_pfe_platform_data *) &comcerto_pfe_pdata; /* 6.2-PORT: no board file -> static WD pdata */
 #endif
 	if (!pfe_info) {
 		printk(KERN_ERR "%s: pfe missing additional platform data\n", __func__);
@@ -2642,8 +2664,10 @@ static int pfe_eth_init_one( struct pfe *pfe, int id )
 	priv->dev = dev;
 	priv->id = einfo[id].gem_id;
 	priv->pfe = pfe;
+	SET_NETDEV_DEV(dev, pfe->dev); /* 6.2-PORT: parent dev for phylib */
 	/* get gemac tx clock */
 	priv->gemtx_clk = clk_get(NULL, "gemtx");
+	if (IS_ERR(priv->gemtx_clk)) priv->gemtx_clk = NULL; /* 6.2-PORT: no gemtx clkdev under DT; enabled directly in probe */
 
 	if (IS_ERR(priv->gemtx_clk)) {
 		printk(KERN_ERR "%s: Unable to get the clock for gemac %d\n", __func__, priv->id);
@@ -2664,15 +2688,15 @@ static int pfe_eth_init_one( struct pfe *pfe, int id )
 	priv->high_tmuQ	=  priv->low_tmuQ + 1;	
 
 	spin_lock_init(&priv->lock);
-	priv->tx_timer.data = (unsigned long)priv;
-	priv->tx_timer.function = pfe_eth_tx_timeout;
+	/* TODO-6.2-PORT: init_timer + .data/.function -> timer_setup(); callback now
+	 * takes (struct timer_list *) and recovers priv via from_timer(). */
+	timer_setup(&priv->tx_timer, pfe_eth_tx_timeout, 0);
 	priv->tx_timer.expires = jiffies + ( COMCERTO_TX_RECOVERY_TIMEOUT_MS * HZ )/1000;
-	init_timer(&priv->tx_timer);
 
 	pfe_eth_fast_tx_timeout_init(priv);
 
 	/* Copy the station address into the dev structure, */
-	memcpy(dev->dev_addr, einfo[id].mac_addr, ETH_ALEN);
+	eth_hw_addr_set(dev, einfo[id].mac_addr); /* 6.2-PORT: dev_addr const */
 
 	err = dev_alloc_name(dev, einfo[id].name);
 
@@ -2720,9 +2744,9 @@ static int pfe_eth_init_one( struct pfe *pfe, int id )
 		goto err3;
 	}
 
-	netif_napi_add(dev, &priv->low_napi, pfe_eth_low_poll, HIF_RX_POLL_WEIGHT - 16);
-	netif_napi_add(dev, &priv->high_napi, pfe_eth_high_poll, HIF_RX_POLL_WEIGHT - 16);
-	netif_napi_add(dev, &priv->lro_napi, pfe_eth_lro_poll, HIF_RX_POLL_WEIGHT - 16);
+	netif_napi_add_weight(dev, &priv->low_napi, pfe_eth_low_poll, HIF_RX_POLL_WEIGHT - 16); /* TODO-6.2-PORT: weight arg moved to *_weight */
+	netif_napi_add_weight(dev, &priv->high_napi, pfe_eth_high_poll, HIF_RX_POLL_WEIGHT - 16);
+	netif_napi_add_weight(dev, &priv->lro_napi, pfe_eth_lro_poll, HIF_RX_POLL_WEIGHT - 16);
 
 	/* Create all the sysfs files */
 	if(pfe_eth_sysfs_init(dev))

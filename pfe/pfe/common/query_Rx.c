@@ -354,11 +354,13 @@ static int rx_Get_Hash_Snapshot_L2FlowEntries(int L2Flow_hash_index, int L2Flow_
 	PL3Flow_entry pL3FlowEntry;
 
 	if(L2Flow_hash_index < NUM_BT_ENTRIES){
-		pL2FlowEntry = container_of(&bridge_cache[L2Flow_hash_index], typeof(L2Flow_entry), list);
+		/* TODO-6.2-PORT: cast slist_head->slist_entry; modern container_of type-checks.
+		 * (slist_head and slist_entry share a single *next; layout-compatible.) */
+		pL2FlowEntry = container_of((struct slist_entry *)&bridge_cache[L2Flow_hash_index], typeof(L2Flow_entry), list);
 		pL3FlowEntry = NULL;
 	}
 	else{
-		pL3FlowEntry = container_of(&bridge_l3_cache[L2Flow_hash_index - NUM_BT_ENTRIES], typeof(L3Flow_entry), list);
+		pL3FlowEntry = container_of((struct slist_entry *)&bridge_l3_cache[L2Flow_hash_index - NUM_BT_ENTRIES], typeof(L3Flow_entry), list); /* TODO-6.2-PORT: see above */
 		pL2FlowEntry = pL3FlowEntry->l2flow_entry;
 	}
 		

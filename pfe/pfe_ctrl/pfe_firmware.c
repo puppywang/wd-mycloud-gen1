@@ -204,7 +204,8 @@ int pfe_firmware_init(struct pfe *pfe)
 		goto err1;
         }
 #if !defined(CONFIG_UTIL_DISABLED)
-	util_fw_name = (system_rev == 0) ? UTIL_REVA0_FIRMWARE_FILENAME : UTIL_FIRMWARE_FILENAME;
+	/* TODO-6.2-PORT: system_rev global gone; use CHIP_REVISION() (pfe.h). */
+	util_fw_name = (CHIP_REVISION() == 0) ? UTIL_REVA0_FIRMWARE_FILENAME : UTIL_FIRMWARE_FILENAME;
 
 	if (request_firmware(&util_fw, util_fw_name, pfe->dev)) {
 		printk(KERN_ERR "%s: request firmware %s failed\n", __func__,  util_fw_name);

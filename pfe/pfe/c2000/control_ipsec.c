@@ -10,7 +10,9 @@
 
 #include "module_ipsec.h"
 #include "system.h"
-#include <mach/reset.h>
+/* TODO-6.2-PORT: <mach/reset.h> (comcerto board header) replaced by shim. */
+#include "../../pfe_ctrl/pfe_compat_reset.h"
+u32 pfe_compat_dummy_blk_reset; /* TODO-6.2-PORT: stand-in for CLKCORE_BLK_RESET */
 
 /*
  * Allocation control mask for SAs. One word describes 32 SAs
@@ -318,6 +320,7 @@ int ipsec_send_ctx_utilpe(IPSec_hw_context* sc);
 
 void ipsec_common_hard_init(IPSec_hw_context *sc)
 {
+	return; /* 6.2-PORT: skip IPSec HW init (not needed for ethernet; block unclocked -> hangs) */
 	// Hardware init - done once
 	// elliptic is known to be owned by this arm.
 	U32 aram_addr;

@@ -1,5 +1,7 @@
 #include <linux/version.h>
-#include <asm/system.h>
+/* TODO-6.2-PORT: <asm/system.h> removed in 3.4 (split into barrier.h etc).
+ * Barriers/IO accessors now come from <linux/io.h>. */
+#include <linux/io.h>
 #include <linux/kernel.h>
 #include <linux/slab.h>
 #include <linux/interrupt.h>

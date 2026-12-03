@@ -159,7 +159,7 @@ extern  unsigned char Image$$fpp_poolA$$Length;
 #define IS_WIFI_PORT(port_no)	((port_no >= PORT_WIFI_IDX) && (port_no < MAX_PHY_PORTS))
 #else
 #define MAX_PORTS		GEM_PORTS
-#define	MAX_PHY_PORTS		GEM_PORTS 
+#define	MAX_PHY_PORTS		GEM_PORTS
 #endif //WIFI_ENABLE
 
 #if defined(COMCERTO_1000) || defined(COMCERTO_2000)

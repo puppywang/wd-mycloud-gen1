@@ -18,7 +18,15 @@
 #define LRO_LEN_COUNT_MAX	32
 #define LRO_NB_COUNT_MAX	32
 
-#if defined(CONFIG_PLATFORM_PCI) || defined(CONFIG_PLATFORM_EMULATION)
+/* TODO-6.2-PORT: in 3.2 these GEMAC config macros, the comcerto_*_platform_data
+ * struct types, and the default comcerto_pfe_pdata instance were supplied by
+ * the mach-comcerto board file for the C2000 build (this header only defined
+ * them for the PCI/EMULATION dev builds). 6.2 has no board file, so they are
+ * now defined unconditionally here. The static comcerto_pfe_pdata below is a
+ * stand-in default; the real per-port MAC address / PHY id / MII mode / GEMAC
+ * mode must be parsed from the DT pfe@... node (mac-address, phy-mode,
+ * phy-handle, fsl,gemac-mode, mdio subnode...). */
+#if 1 /* was: defined(CONFIG_PLATFORM_PCI) || defined(CONFIG_PLATFORM_EMULATION) */
 
 #define CONFIG_COMCERTO_GEMAC           1
 
@@ -79,8 +87,8 @@ static struct comcerto_pfe_platform_data comcerto_pfe_pdata = {
 	.comcerto_eth_pdata[0] = {
 		.name = GEMAC0_ITF_NAME,
 		.device_flags = CONFIG_COMCERTO_GEMAC,
-		.mii_config = CONFIG_COMCERTO_USE_MII,
-		.gemac_mode = GEMAC_SW_CONF | GEMAC_SW_FULL_DUPLEX | GEMAC_SW_SPEED_100M,
+		.mii_config = CONFIG_COMCERTO_USE_RGMII,
+		.gemac_mode = GEMAC_SW_CONF | GEMAC_SW_FULL_DUPLEX | GEMAC_SW_SPEED_1G,
 #if defined(CONFIG_PLATFORM_EMULATION) || defined(CONFIG_PLATFORM_PCI) 
 		.phy_flags = GEMAC_NO_PHY,
 #else
@@ -108,10 +116,10 @@ static struct comcerto_pfe_platform_data comcerto_pfe_pdata = {
 
 	.comcerto_mdio_pdata[0] = {
 		.enabled = 1,
-		.phy_mask = 0xFFFFFFFE,
+		.phy_mask = 0xFFFFFF00,
 		.mdc_div = 96,
 		.irq = {
-			[0] = PHY_POLL,
+			[0 ... 7] = PHY_POLL,
 		},
 	},
 };

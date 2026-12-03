@@ -43,12 +43,12 @@
 #include <linux/poll.h>
 #include <linux/timer.h>
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,33)
-#include <mach/hardware.h>
-#include <mach/debug.h>
-#include <mach/memory.h>
+/* TODO-6.2-PORT: dropped <mach/hardware.h>,<mach/debug.h>,<mach/memory.h>
+ * (comcerto board headers, gone in 6.2). phys_to_virt()/__pa()/high_memory
+ * now come from the generic headers below. */
+#include <linux/io.h>
+#include <linux/mm.h>
 #include <linux/sched.h>
-#endif
 
 #include "pfe_ctrl_hal.h"
 #include "pfe_mod.h"
@@ -751,7 +751,8 @@ unsigned int fppdiag_show_one(unsigned int pe_start, unsigned int pe_end)
 }
 
 
-void pfe_diags_loop(unsigned long arg)
+/* TODO-6.2-PORT: timer_list callback signature (unsigned long -> timer_list*) */
+void pfe_diags_loop(struct timer_list *t)
 {
 	int pe_num, count;
 	fppdiag_ctl_t *fppdiagctl;
@@ -831,8 +832,8 @@ int pfe_diags_init(struct pfe *pfe)
 	pfediag_enable_all(8);
 
 	//Start timer to dump diags periodically
-	init_timer(&pfe->diags.pfe_diags_timer);
-	pfe->diags.pfe_diags_timer.function = pfe_diags_loop;
+	/* TODO-6.2-PORT: init_timer + .function -> timer_setup() */
+	timer_setup(&pfe->diags.pfe_diags_timer, pfe_diags_loop, 0);
 	pfe->diags.pfe_diags_timer.expires = jiffies + 2;
 	add_timer(&pfe->diags.pfe_diags_timer);
 	//timer_init(&pfe->diags.pfe_diags_timer, pfe_diags_loop);

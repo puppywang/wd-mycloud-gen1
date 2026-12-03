@@ -270,7 +270,7 @@ static inline u8 get_onif_type_flags(struct itf *itf)
                 itf = itf->phys;
         }
 
-        return;
+        return itf_type; /* TODO-6.2-PORT: was bare "return;" (now -Werror=return-type) */
 }
 
 #endif
