@@ -41,7 +41,7 @@ jobs:
           # gcc-arm-linux-gnueabihf on 24.04 is GCC 13.3, the compiler the
           # deployed kernel was built with (CONFIG_GCC_VERSION=130300).
           sudo apt-get install -y --no-install-recommends \
-            gcc-arm-linux-gnueabihf u-boot-tools bc bison flex \
+            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross u-boot-tools bc bison flex \
             libssl-dev libelf-dev ccache kmod cpio
           arm-linux-gnueabihf-gcc --version | head -1
 
