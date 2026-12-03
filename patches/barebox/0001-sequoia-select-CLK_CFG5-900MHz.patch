@@ -1,0 +1,23 @@
+From: puppywang <puppywang@gmail.com>
+Subject: [PATCH] sequoia: select CLK_CFG5 (ARM 900 MHz, DDR 533) for M86261_NAS
+
+WD My Cloud Gen1 ships as M86261_NAS -> CLK_CFG4 (PLL0 1300 MHz, ARM 650).
+Select CLK_CFG5 instead: PLL0 1800 MHz (M=450, P=6, S=0) / 2 = ARM 900 MHz,
+L2CC 450, DDR stays 533 on PLL3. Needs the EXTPHY 25 MHz fix in CLK_CFG5.
+
+Paths are relative to the barebox source root (apply with patch -p1).
+Verified on hardware: BogoMIPS ~1797 at 900 MHz, gigabit link OK.
+---
+diff --git a/arch/arm/mach-comcerto/include/mach/clkcore.h b/arch/arm/mach-comcerto/include/mach/clkcore.h
+index a64f954..7f2107c 100644
+--- a/arch/arm/mach-comcerto/include/mach/clkcore.h
++++ b/arch/arm/mach-comcerto/include/mach/clkcore.h
+@@ -302,7 +302,7 @@ enum {
+ #elif 	defined(CONFIG_M86260) || defined(CONFIG_M86261) || defined(CONFIG_M86262)
+ #define CLK_CFG		CLK_CFG3
+ #elif 	defined(CONFIG_M86261_NAS) 
+-#define CLK_CFG		CLK_CFG4
++#define CLK_CFG		CLK_CFG5
+ #elif   defined (CONFIG_M86291) || defined (CONFIG_M86292) || defined (CONFIG_M86293) || defined (CONFIG_M86294) || defined (CONFIG_M86295) || defined (CONFIG_M86296) || defined (CONFIG_M86297) || defined (CONFIG_M86298)
+ #define CLK_CFG		CLK_CFG1
+ #endif

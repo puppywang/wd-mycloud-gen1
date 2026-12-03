@@ -1,0 +1,22 @@
+# build outputs of scripts/*.sh
+/build/
+/out/
+
+# barebox in-tree build products (barebox/.gitignore covers the rest)
+/barebox/uloader.bin
+/barebox/drivers/net/comcerto/*.fw
+/barebox/tools/ImageGenarator/c2kimage_gen
+/barebox/tools/ImageGenarator/*.pem
+/barebox/tools/ImageGenarator/*.rawkey
+/barebox/tools/ImageGenarator/publickeyhash-*
+/barebox/tools/ImageGenarator/barebox.bin
+/barebox/tools/ImageGenarator/*.c2kimg
+
+# out-of-tree module build products if built in place
+/pfe/**/*.o
+/pfe/**/*.ko
+/pfe/**/*.mod
+/pfe/**/*.mod.c
+/pfe/**/.*.cmd
+/pfe/**/modules.order
+/pfe/**/Module.symvers

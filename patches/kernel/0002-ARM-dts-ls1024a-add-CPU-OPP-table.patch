@@ -1,0 +1,39 @@
+From: puppywang <puppywang@gmail.com>
+Subject: [PATCH 2/2] ARM: dts: ls1024a: add shared CPU OPP table (900/600/450 MHz)
+
+Lets cpufreq-dt scale the A9 cores. 900 MHz requires the uloader built
+with CLK_CFG5 (PLL0 = 1800 MHz); the clock driver only divides PLL0.
+
+Base: https://github.com/Bonstra/linux-ls1024a @ d751daba2d85
+---
+diff --git a/arch/arm/boot/dts/ls1024a.dtsi b/arch/arm/boot/dts/ls1024a.dtsi
+index 282a4221f..1e5067a92 100644
+--- a/arch/arm/boot/dts/ls1024a.dtsi
++++ b/arch/arm/boot/dts/ls1024a.dtsi
+@@ -46,6 +46,7 @@ cpu0: cpu@900 {
+ 			next-level-cache = <&l2>;
+ 			clocks = <&clkcore LS1024A_CLK_A9DP>;
+ 			clock-names = "cpu";
++			operating-points-v2 = <&cpu_opp_table>;
+ 		};
+ 		cpu1: cpu@901 {
+ 			device_type = "cpu";
+@@ -55,9 +56,18 @@ cpu1: cpu@901 {
+ 			next-level-cache = <&l2>;
+ 			clocks = <&clkcore LS1024A_CLK_A9DP>;
+ 			clock-names = "cpu";
++			operating-points-v2 = <&cpu_opp_table>;
+ 		};
+ 	};
+ 
++	cpu_opp_table: opp-table-cpu {
++		compatible = "operating-points-v2";
++		opp-shared;
++		opp-900000000 { opp-hz = /bits/ 64 <900000000>; };
++		opp-600000000 { opp-hz = /bits/ 64 <600000000>; };
++		opp-450000000 { opp-hz = /bits/ 64 <450000000>; };
++	};
++
+ 	scu@fff00000 {
+ 		compatible = "arm,cortex-a9-scu";
+ 		reg = <0xfff00000 0x100>;

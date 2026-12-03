@@ -1,0 +1,113 @@
+From: puppywang <puppywang@gmail.com>
+Subject: [PATCH 1/2] ARM: dts: ls1024a: add WD My Cloud Gen1 (sequoia) board
+
+Board DTS for the single-bay WD My Cloud Gen1 (LS1024A / Comcerto 2000,
+256 MiB): UART1 console, SATA, USB3 host, SPI NOR, and the PFE node
+plus its 12 MiB no-map DDR carve-out at 0x03400000 used by the
+out-of-tree pfe.ko (see pfe/ in this repository).
+
+Base: https://github.com/Bonstra/linux-ls1024a @ d751daba2d85
+---
+diff --git a/arch/arm/boot/dts/Makefile b/arch/arm/boot/dts/Makefile
+index 066502672..f16ef09e5 100644
+--- a/arch/arm/boot/dts/Makefile
++++ b/arch/arm/boot/dts/Makefile
+@@ -391,7 +391,8 @@ dtb-$(CONFIG_ARCH_LPC32XX) += \
+ 	lpc3250-phy3250.dtb
+ dtb-$(CONFIG_ARCH_LS1024A) += \
+ 	ls1024a-evm.dtb \
+-	ls1024a-tsx31.dtb
++	ls1024a-tsx31.dtb \
++	ls1024a-wdmycloud.dtb
+ dtb-$(CONFIG_ARCH_WPCM450) += \
+ 	nuvoton-wpcm450-supermicro-x9sci-ln4f.dtb
+ dtb-$(CONFIG_ARCH_NPCM7XX) += \
+diff --git a/arch/arm/boot/dts/ls1024a-wdmycloud.dts b/arch/arm/boot/dts/ls1024a-wdmycloud.dts
+new file mode 100644
+index 000000000..6be59e641
+--- /dev/null
++++ b/arch/arm/boot/dts/ls1024a-wdmycloud.dts
+@@ -0,0 +1,83 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * WD My Cloud (Gen1, single-bay), board codename "sequoia".
++ * SoC: Mindspeed/NXP LS1024A (Comcerto 2000), dual Cortex-A9.
++ * Bonstra Linux 6.2 bring-up DTS (+ PFE onboard gigabit).
++ */
++/dts-v1/;
++#include "ls1024a.dtsi"
++#include <dt-bindings/gpio/gpio.h>
++
++/ {
++	model = "WD My Cloud (Gen1)";
++	compatible = "wd,wdmycloud", "fsl,ls1024a";
++
++	chosen {
++		bootargs = "console=ttyS0,115200n8 earlyprintk";
++		stdout-path = &uart1;	/* ttyS0 == serial0 == uart1 (aliases inverted) */
++	};
++
++	memory@0 {
++		device_type = "memory";
++		reg = <0x00000000 0x10000000>;	/* 256 MiB */
++	};
++};
++
++/* console: ttyS0 = uart1 @96400000 */
++&uart1 {
++	status = "okay";
++	pinctrl-names = "default";
++	pinctrl-0 = <&pinctrl_uart1>;
++};
++
++/* SATA (rootfs RAID1 lives here) */
++&serdes1 {
++	fsl,pcie-use-external-clk;
++};
++&sata {
++	ports-implemented = <3>;
++	status = "okay";
++};
++
++/* USB (single DWC3 = USB2+USB3) */
++&usb3_phy { status = "okay"; };
++&usb3 { dr_mode = "host"; status = "okay"; };
++
++/* ===== PFE (Packet Forwarding Engine) = onboard gigabit. 3.2 GPL pfe.ko port. ===== */
++/* PFE DDR carve-out (12 MiB, no-map) — same layout as ls1024a-tsx31.dts. */
++&{/reserved-memory} {
++	pfe_reserved: pfe@3400000 {
++		reg = <0x03400000 0x00c00000>;
++		no-map;
++	};
++};
++
++&{/soc} {
++	pfe: pfe@9c000000 {
++		compatible = "fsl,ls1024a-pfe";
++		/* axi/cbus 16M, apb 64K, iram 8K, ipsec 16M (comcerto-2000.h map) */
++		reg = <0x9c000000 0x01000000>,
++		      <0x90500000 0x00010000>,
++		      <0x83000000 0x00002000>,
++		      <0x9a000000 0x01000000>;
++		reg-names = "axi", "apb", "iram", "ipsec";
++		interrupts = <GIC_SPI 4 IRQ_TYPE_LEVEL_HIGH>;	/* IRQ_PFE_HIF = LSPI_IRQ(4) */
++		interrupt-names = "hif";
++		clocks = <&clkcore LS1024A_CLK_AXI>,
++			 <&clkcore LS1024A_CLK_PFE>;
++		clock-names = "axi", "pfe";
++		resets = <&clkreset LS1024A_AXI_PFE_SYS_RST>;
++		reset-names = "pfe_sys";
++		memory-region = <&pfe_reserved>;
++		status = "okay";
++	};
++};
++
++&hs_spi {
++	status = "okay";
++	spi_flash: flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
++		spi-max-frequency = <20000000>;
++	};
++};
