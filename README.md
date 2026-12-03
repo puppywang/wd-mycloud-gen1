@@ -52,7 +52,7 @@ Git 历史中，PFE 和 barebox 都是**先原样导入厂商代码，再单独�
 ### 本地构建（Ubuntu 24.04 x86_64）
 
 ```bash
-sudo apt install gcc-arm-linux-gnueabihf u-boot-tools bc bison flex libssl-dev libelf-dev kmod cpio ccache
+sudo apt install gcc-arm-linux-gnueabihf libc6-dev-armhf-cross u-boot-tools bc bison flex libssl-dev libelf-dev kmod cpio ccache
 bash scripts/build-kernel.sh      # -> out/uImage, out/modules-*.tar.gz ...
 bash scripts/build-pfe.sh         # -> out/pfe.ko（private/firmware/ 里有固件时也会放到 out/firmware/）
 
