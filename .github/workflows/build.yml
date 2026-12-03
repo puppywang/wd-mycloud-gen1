@@ -1,0 +1,152 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'barebox/**'
+      - 'pfe/**'
+      - 'patches/**'
+      - 'configs/**'
+      - 'scripts/**'
+      - '.github/workflows/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kernel:
+    name: Linux 6.2 + pfe.ko
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 3G
+      CCACHE_COMPILERCHECK: content
+      KBUILD_BUILD_USER: builder
+      KBUILD_BUILD_HOST: github-actions
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          # gcc-arm-linux-gnueabihf on 24.04 is GCC 13.3, the compiler the
+          # deployed kernel was built with (CONFIG_GCC_VERSION=130300).
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabihf u-boot-tools bc bison flex \
+            libssl-dev libelf-dev ccache kmod cpio
+          arm-linux-gnueabihf-gcc --version | head -1
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-kernel-${{ hashFiles('configs/**', 'scripts/env.sh') }}-${{ github.sha }}
+          restore-keys: |
+            ccache-kernel-${{ hashFiles('configs/**', 'scripts/env.sh') }}-
+            ccache-kernel-
+
+      - name: Build kernel (uImage, dtb, modules)
+        run: |
+          ccache -z
+          bash scripts/build-kernel.sh
+          ccache -s
+
+      - name: Build pfe.ko
+        run: bash scripts/build-pfe.sh
+
+      - name: Summary
+        run: |
+          {
+            echo "### Kernel"
+            echo '```'
+            echo "release: $(cat out/kernel.release)"
+            mkimage -l out/uImage
+            echo
+            modinfo -F vermagic out/pfe.ko | sed 's/^/pfe.ko vermagic: /'
+            echo
+            (cd out && sha256sum uImage zImage *.dtb pfe.ko firmware/*)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: out/
+          if-no-files-found: error
+
+  uloader:
+    name: barebox uloader (650 / 900 MHz)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies (Linaro GCC 4.7 is a 32-bit x86 binary)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libc6:i386 libstdc++6:i386 zlib1g:i386 openssl
+
+      - name: Restore Linaro toolchain tarball
+        uses: actions/cache@v4
+        with:
+          path: build/toolchain/*.tar.bz2
+          key: linaro-gcc-4.7-2013.01-20130125
+
+      - name: Build uloader
+        run: bash scripts/build-uloader.sh 650 900
+
+      - name: Summary
+        run: |
+          {
+            echo "### uloader"
+            echo '```'
+            (cd out && sha256sum uloader-*.bin && ls -l uloader-*.bin)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uloader
+          path: out/uloader-*.bin
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [kernel, uloader]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+
+      - name: Assemble release files
+        run: |
+          mkdir -p dist
+          krel=$(cat dl/kernel/kernel.release)
+          cp dl/kernel/uImage "dist/uImage-$krel"
+          cp dl/kernel/modules-*.tar.gz dl/kernel/*.dtb dl/uloader/uloader-*.bin dist/
+          tar -C dl/kernel -czf "dist/pfe-$krel.tar.gz" pfe.ko firmware
+          cp dl/kernel/kernel.config "dist/config-$krel"
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -l dist
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
