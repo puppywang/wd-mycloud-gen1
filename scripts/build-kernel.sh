@@ -36,9 +36,11 @@ fi
 mkdir -p "$KERNEL_OBJ"
 cp "$KERNEL_CONFIG" "$KERNEL_OBJ/.config"
 "${KMAKE[@]}" olddefconfig
-if ! diff -q <(grep -v '^#' "$KERNEL_CONFIG" | grep .) <(grep -v '^#' "$KERNEL_OBJ/.config" | grep .) >/dev/null; then
+grep -v '^#' "$KERNEL_CONFIG" | grep . > "$BUILD_DIR/config.want" || true
+grep -v '^#' "$KERNEL_OBJ/.config" | grep . > "$BUILD_DIR/config.got" || true
+if ! cmp -s "$BUILD_DIR/config.want" "$BUILD_DIR/config.got"; then
 	echo "!! olddefconfig changed the config (different compiler version?):"
-	diff <(grep -v '^#' "$KERNEL_CONFIG" | grep .) <(grep -v '^#' "$KERNEL_OBJ/.config" | grep .) || true
+	diff "$BUILD_DIR/config.want" "$BUILD_DIR/config.got" || true
 	[ "${STRICT_CONFIG:-1}" = 1 ] && { echo "!! set STRICT_CONFIG=0 to continue anyway"; exit 1; }
 fi
 "${KMAKE[@]}" zImage modules dtbs
