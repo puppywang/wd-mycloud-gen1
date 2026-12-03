@@ -73,7 +73,7 @@ jobs:
             echo
             modinfo -F vermagic out/pfe.ko | sed 's/^/pfe.ko vermagic: /'
             echo
-            (cd out && sha256sum uImage zImage *.dtb pfe.ko firmware/*)
+            (cd out && sha256sum uImage zImage *.dtb pfe.ko)
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -139,7 +139,7 @@ jobs:
           krel=$(cat dl/kernel/kernel.release)
           cp dl/kernel/uImage "dist/uImage-$krel"
           cp dl/kernel/modules-*.tar.gz dl/kernel/*.dtb dl/uloader/uloader-*.bin dist/
-          tar -C dl/kernel -czf "dist/pfe-$krel.tar.gz" pfe.ko firmware
+          cp dl/kernel/pfe.ko "dist/pfe-$krel.ko"
           cp dl/kernel/kernel.config "dist/config-$krel"
           (cd dist && sha256sum * > SHA256SUMS)
           ls -l dist

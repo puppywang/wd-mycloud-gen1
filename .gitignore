@@ -20,3 +20,6 @@
 /pfe/**/.*.cmd
 /pfe/**/modules.order
 /pfe/**/Module.symvers
+
+# local-only: device SPI dump (serial/MAC) and vendor PFE firmware blobs
+/private/
