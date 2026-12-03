@@ -1,0 +1,5 @@
+#!/bin/sh
+sata
+bootargs="console=ttyS0,115200n8 root=PARTUUID=06791c44-996a-f540-a01d-568a8a319acd rootwait rootfstype=ext4 rw panic=20 net.ifnames=0"
+satapart 0x3008000 6 0x5800; bootm /dev/mem.uImage
+satapart 0x3008000 6 0x5800; bootm /dev/mem.uImage

@@ -1,0 +1,6 @@
+# Firmware blobs and flash images: never diff/merge or touch line endings
+*.bin binary
+*.elf binary
+*.ko binary
+barebox/fw/*_elf binary
+*.sh text eol=lf
